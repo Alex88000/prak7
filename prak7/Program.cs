@@ -31,6 +31,9 @@ namespace Practice07
                     case "4":
                         ReportErrors(Path.Combine(AppContext.BaseDirectory, "marks.txt"));
                         break;
+                    case "5":
+                        ProcessMeters();
+                        break;
                     case "0":
                         return;
                     default:
@@ -38,6 +41,155 @@ namespace Practice07
                         break;
                 }
             }
+        }
+        static bool IsEightDigits(string text)
+        {
+            if (text.Length != 8) return false;
+
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] < '0' || text[i] > '9') return false;
+            }
+
+            return true;
+        }
+
+        // Розбір і повна перевірка рядка: null — коректний, інакше причина відхилення
+        static string? ParseMeterLine(string line, out string account, out string address,
+                                      out DateTime date, out int previous, out int current)
+        {
+            account = "";
+            address = "";
+            date = DateTime.MinValue;
+            previous = 0;
+            current = 0;
+
+            string[] parts = line.Split(';');
+
+            if (parts.Length != 5)
+            {
+                return $"очікувалося 5 полів, отримано {parts.Length}";
+            }
+
+            for (int i = 0; i < parts.Length; i++)
+            {
+                parts[i] = parts[i].Trim();
+            }
+
+            if (!IsEightDigits(parts[0]))
+            {
+                return $"рахунок «{parts[0]}» має складатися з 8 цифр";
+            }
+
+            if (parts[1].Length == 0)
+            {
+                return "адреса не вказана";
+            }
+
+            if (!DateTime.TryParseExact(parts[2], "dd.MM.yyyy", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out DateTime d))
+            {
+                return $"«{parts[2]}» — не дата у форматі dd.MM.yyyy";
+            }
+
+            if (d > DateTime.Today)
+            {
+                return $"дата {d:dd.MM.yyyy} ще не настала";
+            }
+
+            if (!int.TryParse(parts[3], out int prev))
+            {
+                return $"попередній показник «{parts[3]}» — не ціле число";
+            }
+
+            if (!int.TryParse(parts[4], out int curr))
+            {
+                return $"поточний показник «{parts[4]}» — не ціле число";
+            }
+
+            if (prev < 0 || curr < 0)
+            {
+                return "показники не можуть бути від'ємними";
+            }
+
+            if (curr < prev)
+            {
+                return $"поточний ({curr}) менший за попередній ({prev})";
+            }
+
+            account = parts[0];
+            address = parts[1];
+            date = d;
+            previous = prev;
+            current = curr;
+            return null;
+        }
+
+        // Завдання 5
+        static void ProcessMeters()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "meters.txt");
+            string errPath = Path.Combine(AppContext.BaseDirectory, "meters_errors.txt");
+
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл meters.txt не знайдено.");
+                return;
+            }
+
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+
+            string[] accounts = new string[lines.Length];
+            string[] addresses = new string[lines.Length];
+            DateTime[] dates = new DateTime[lines.Length];
+            int[] usage = new int[lines.Length];
+            int count = 0;
+            int rejected = 0;
+            long total = 0;
+
+            using (StreamWriter errors = new StreamWriter(errPath, false, Encoding.UTF8))
+            {
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    if (lines[i].Trim().Length == 0) continue;
+
+                    string? reason = ParseMeterLine(lines[i], out string account, out string address,
+                                                    out DateTime date, out int prev, out int curr);
+
+                    if (reason != null)
+                    {
+                        rejected++;
+                        errors.WriteLine($"Рядок {i + 1}: {lines[i]} -> {reason}");
+                    }
+                    else
+                    {
+                        accounts[count] = account;
+                        addresses[count] = address;
+                        dates[count] = date;
+                        usage[count] = curr - prev;
+                        total += usage[count];
+                        count++;
+                    }
+                }
+            }
+
+            Console.WriteLine($"Прийнято: {count}, відхилено: {rejected}.");
+            Console.WriteLine($"Помилки збережено у {errPath}");
+
+            if (count == 0)
+            {
+                Console.WriteLine("Коректних записів немає, підсумки порахувати неможливо.");
+                return;
+            }
+
+            int maxIndex = 0;
+            for (int k = 1; k < count; k++)
+            {
+                if (usage[k] > usage[maxIndex]) maxIndex = k;
+            }
+
+            Console.WriteLine($"Загальна витрата: {total}");
+            Console.WriteLine($"Найбільша витрата: {usage[maxIndex]} — {addresses[maxIndex]}");
         }
         // Повертає текст помилки або null, якщо дата коректна
         static string? DateError(string text, out DateTime date)
@@ -191,6 +343,7 @@ namespace Practice07
             Console.WriteLine("2-розбір грошової суми");
             Console.WriteLine("3-перевірка дати");
             Console.WriteLine("4-звіт про биті рядки marks.txt");
+            Console.WriteLine("5-прийом показників лічильників");
             Console.WriteLine("0-вихід");
             Console.Write("Ваш вибір: ");
         }
