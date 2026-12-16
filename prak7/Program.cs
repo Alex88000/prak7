@@ -25,6 +25,12 @@ namespace Practice07
                     case "2":
                         DemoAmount();
                         break;
+                    case "3":
+                        DemoDate();
+                        break;
+                    case "4":
+                        ReportErrors(Path.Combine(AppContext.BaseDirectory, "marks.txt"));
+                        break;
                     case "0":
                         return;
                     default:
@@ -33,12 +39,158 @@ namespace Practice07
                 }
             }
         }
+        // Повертає текст помилки або null, якщо дата коректна
+        static string? DateError(string text, out DateTime date)
+        {
+            if (!DateTime.TryParseExact(text, "dd.MM.yyyy", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out date))
+            {
+                // Форма dd.MM.yyyy є, а розібратися не вдалося — такої дати не існує
+                if (text.Length == 10 && text[2] == '.' && text[5] == '.')
+                {
+                    return $"дати {text} не існує";
+                }
+                return $"«{text}» — не дата у форматі dd.MM.yyyy";
+            }
+
+            if (date > DateTime.Today)
+            {
+                return $"дата {date:dd.MM.yyyy} ще не настала";
+            }
+
+            if (date.Year < 2020)
+            {
+                return $"дата {date:dd.MM.yyyy} старша за 2020 рік";
+            }
+
+            return null;
+        }
+
+        // Завдання 3
+        static bool ValidateDate(string text, out DateTime date)
+        {
+            string? error = DateError(text, out date);
+
+            if (error != null)
+            {
+                Console.WriteLine(error);
+                return false;
+            }
+
+            return true;
+        }
+
+        // Повна перевірка рядка журналу: null — рядок коректний, інакше причина
+        static string? CheckMarksLine(string line)
+        {
+            string[] parts = line.Split(';');
+
+            if (parts.Length != 4)
+            {
+                return $"очікувалося 4 поля, отримано {parts.Length}";
+            }
+
+            for (int i = 0; i < parts.Length; i++)
+            {
+                parts[i] = parts[i].Trim();
+            }
+
+            if (parts[0].Length == 0)
+            {
+                return "прізвище не вказане";
+            }
+
+            if (!int.TryParse(parts[1], out int work) || work < 1 || work > 17)
+            {
+                return $"«{parts[1]}» — некоректний номер роботи";
+            }
+
+            string? dateError = DateError(parts[2], out DateTime date);
+            if (dateError != null)
+            {
+                return dateError;
+            }
+
+            if (!int.TryParse(parts[3], out int mark))
+            {
+                return $"«{parts[3]}» — не число";
+            }
+
+            if (mark < 0 || mark > 5)
+            {
+                return $"оцінка {mark} поза межами 0–5";
+            }
+
+            return null;
+        }
+
+        static string Shorten(string text, int max)
+        {
+            return text.Length <= max ? text : text.Substring(0, max - 3) + "...";
+        }
+
+        // Завдання 4
+        static void ReportErrors(string path)
+        {
+            if (!File.Exists(path))
+            {
+                Console.WriteLine($"Файл {path} не знайдено.");
+                return;
+            }
+
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+
+            int[] errNumbers = new int[lines.Length];
+            string[] errTexts = new string[lines.Length];
+            string[] errReasons = new string[lines.Length];
+            int errCount = 0;
+            int read = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0) continue;   // порожній рядок не рахуємо
+
+                read++;
+                string? reason = CheckMarksLine(lines[i]);
+
+                if (reason != null)
+                {
+                    errNumbers[errCount] = i + 1;             // нумерація від 1, як у редакторі
+                    errTexts[errCount] = Shorten(lines[i], 40);
+                    errReasons[errCount] = reason;
+                    errCount++;
+                }
+            }
+
+            Console.WriteLine($"\n{"Рядок",-7}{"Текст",-42}Причина");
+            Console.WriteLine(new string('-', 90));
+
+            for (int k = 0; k < errCount; k++)
+            {
+                Console.WriteLine($"{errNumbers[k],-7}{errTexts[k],-42}{errReasons[k]}");
+            }
+
+            Console.WriteLine($"\nПрочитано {read}, коректних {read - errCount}, відхилено {errCount}.");
+        }
+
+        static void DemoDate()
+        {
+            Console.Write("Дата (dd.MM.yyyy): ");
+            string text = (Console.ReadLine() ?? "").Trim();
+
+            if (ValidateDate(text, out DateTime date))
+            {
+                Console.WriteLine($"Дата коректна: {date:dd.MM.yyyy}");
+            }
+        }
 
         static void ShowMenu()
         {
             Console.WriteLine("\n=== Практична 7: розбір рядків ===");
             Console.WriteLine("1-розбір рядка на поля");
             Console.WriteLine("2-розбір грошової суми");
+            Console.WriteLine("3-перевірка дати");
+            Console.WriteLine("4-звіт про биті рядки marks.txt");
             Console.WriteLine("0-вихід");
             Console.Write("Ваш вибір: ");
         }
